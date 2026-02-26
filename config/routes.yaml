@@ -9,3 +9,9 @@
 
 controllers:
     resource: routing.controllers
+
+ui_http:
+    resource:
+        path: ../src/UI/Http/Controller/
+        namespace: App\UI\Http\Controller
+    type: attribute
