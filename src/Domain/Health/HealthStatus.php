@@ -8,4 +8,3 @@ enum HealthStatus: string
 {
     case OK = 'ok';
 }
-

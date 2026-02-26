@@ -27,4 +27,3 @@ final class HealthController extends AbstractController
         ]);
     }
 }
-

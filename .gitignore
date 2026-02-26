@@ -34,5 +34,10 @@ Thumbs.db
 
 # Test/coverage artifacts
 /coverage/
-/.php-cs-fixer.cache
 /.phpstan.cache
+/.deptrac.cache
+
+###> friendsofphp/php-cs-fixer ###
+/.php-cs-fixer.php
+/.php-cs-fixer.cache
+###< friendsofphp/php-cs-fixer ###

@@ -1,0 +1,90 @@
+#!/usr/bin/env sh
+set -eu
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+
+MODE="${1:-all}"
+if [ "$MODE" != "all" ] && [ "$MODE" != "--staged" ]; then
+  echo "Usage: bin/static-check [all|--staged]"
+  exit 1
+fi
+
+collect_staged_php_files() {
+  git diff --cached --name-only --diff-filter=ACMR \
+    | grep -E '\.php$' \
+    | grep -Ev '^config/reference\.php$' || true
+}
+
+run_local() {
+  if [ "$MODE" = "--staged" ]; then
+    collect_staged_php_files > "$TMP_FILE"
+    if [ ! -s "$TMP_FILE" ]; then
+      echo "No staged PHP files to check."
+      return 0
+    fi
+    FILES="$(tr '\n' ' ' < "$TMP_FILE")"
+    vendor/bin/php-cs-fixer fix --allow-unsupported-php-version=yes --config=.php-cs-fixer.dist.php --path-mode=intersection --dry-run --diff --using-cache=no $FILES
+    vendor/bin/phpcs --standard=phpcs.xml.dist $FILES
+    vendor/bin/phpstan analyse --no-progress --memory-limit=1G $FILES
+    return 0
+  fi
+
+  vendor/bin/php-cs-fixer fix --allow-unsupported-php-version=yes --dry-run --diff --using-cache=no
+  vendor/bin/phpcs --standard=phpcs.xml.dist
+  vendor/bin/phpstan analyse --no-progress --memory-limit=1G
+  vendor/bin/deptrac analyse --config-file=deptrac.yaml --no-cache
+}
+
+run_docker() {
+  if [ -f "$ROOT/../compose.dev.yaml" ]; then
+    compose_file="$ROOT/../compose.dev.yaml"
+    env_file="$ROOT/../.env"
+  elif [ -f "$ROOT/compose.dev.yaml" ]; then
+    compose_file="$ROOT/compose.dev.yaml"
+    env_file="$ROOT/.env"
+  else
+    echo "Cannot find compose.dev.yaml for Docker-based checks."
+    exit 1
+  fi
+
+  dc="docker compose -f \"$compose_file\""
+  if [ -f "$env_file" ]; then
+    dc="$dc --env-file \"$env_file\""
+  fi
+
+  if ! eval "$dc ps --status running backend >/dev/null 2>&1"; then
+    echo "Backend container is not running. Start stack first."
+    echo "Expected command: docker compose -f $compose_file up -d backend"
+    exit 1
+  fi
+
+  if [ "$MODE" = "--staged" ]; then
+    collect_staged_php_files > "$TMP_FILE"
+    if [ ! -s "$TMP_FILE" ]; then
+      echo "No staged PHP files to check."
+      return 0
+    fi
+
+    eval "$dc exec -T backend sh -lc 'set -eu; cd /workspace; files=\"\$(tr \"\\n\" \" \" < .git/.static-check-files)\"; vendor/bin/php-cs-fixer fix --allow-unsupported-php-version=yes --config=.php-cs-fixer.dist.php --path-mode=intersection --dry-run --diff --using-cache=no \$files; vendor/bin/phpcs --standard=phpcs.xml.dist \$files; vendor/bin/phpstan analyse --no-progress --memory-limit=1G \$files'"
+    return 0
+  fi
+
+  eval "$dc exec -T backend sh -lc 'set -eu; cd /workspace; vendor/bin/php-cs-fixer fix --allow-unsupported-php-version=yes --dry-run --diff --using-cache=no; vendor/bin/phpcs --standard=phpcs.xml.dist; vendor/bin/phpstan analyse --no-progress --memory-limit=1G; vendor/bin/deptrac analyse --config-file=deptrac.yaml --no-cache'"
+}
+
+TMP_FILE=".git/.static-check-files"
+trap 'rm -f "$TMP_FILE"' EXIT
+
+if command -v php >/dev/null 2>&1 && [ -x vendor/bin/phpstan ]; then
+  run_local
+  exit 0
+fi
+
+if command -v docker >/dev/null 2>&1; then
+  run_docker
+  exit 0
+fi
+
+echo "Neither local PHP toolchain nor Docker is available."
+exit 1

@@ -8,4 +8,3 @@ interface ServiceNameResolverInterface
 {
     public function resolve(): string;
 }
-
