@@ -17,7 +17,7 @@ final class GetHealthReportTest extends TestCase
         $fixedTime = new \DateTimeImmutable('2026-02-26T00:00:00+00:00');
 
         $useCase = new GetHealthReport(
-            new class($fixedTime) implements ClockInterface {
+            new class ($fixedTime) implements ClockInterface {
                 public function __construct(private readonly \DateTimeImmutable $fixedTime)
                 {
                 }
@@ -27,7 +27,7 @@ final class GetHealthReportTest extends TestCase
                     return $this->fixedTime;
                 }
             },
-            new class() implements ServiceNameResolverInterface {
+            new class () implements ServiceNameResolverInterface {
                 public function resolve(): string
                 {
                     return 'planning-poker-backend';
@@ -42,4 +42,3 @@ final class GetHealthReportTest extends TestCase
         self::assertSame('2026-02-26T00:00:00+00:00', $report->timestamp()->format(\DateTimeInterface::ATOM));
     }
 }
-

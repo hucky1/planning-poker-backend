@@ -58,6 +58,23 @@
         "symfony/polyfill-php84": "*"
     },
     "scripts": {
+        "lint:phpstan": "php -d memory_limit=1G vendor/bin/phpstan analyse --no-progress",
+        "lint:deptrac": "sh -c 'test -f deptrac.yaml || { echo \"Missing deptrac.yaml\"; exit 1; }; vendor/bin/deptrac analyse --config-file=deptrac.yaml --no-cache'",
+        "lint:phpcs": "sh -c 'test -f phpcs.xml.dist || { echo \"Missing phpcs.xml.dist\"; exit 1; }; vendor/bin/phpcs --standard=phpcs.xml.dist'",
+        "lint:cs-fixer": "vendor/bin/php-cs-fixer fix --allow-unsupported-php-version=yes --dry-run --diff --using-cache=no",
+        "lint:all": [
+            "@lint:cs-fixer",
+            "@lint:phpcs",
+            "@lint:phpstan",
+            "@lint:deptrac"
+        ],
+        "fix:phpcbf": "sh -c 'test -f phpcs.xml.dist || { echo \"Missing phpcs.xml.dist\"; exit 1; }; vendor/bin/phpcbf --standard=phpcs.xml.dist'",
+        "fix:cs-fixer": "vendor/bin/php-cs-fixer fix --allow-unsupported-php-version=yes",
+        "fix:all": [
+            "@fix:phpcbf",
+            "@fix:cs-fixer"
+        ],
+        "hooks:install": "sh -c 'test -f .githooks/pre-commit || { echo \"Missing .githooks/pre-commit\"; exit 1; }; git config core.hooksPath .githooks'",
         "auto-scripts": {
             "cache:clear": "symfony-cmd",
             "assets:install %PUBLIC_DIR%": "symfony-cmd"
@@ -79,7 +96,11 @@
         }
     },
     "require-dev": {
+        "deptrac/deptrac": "^4.6",
+        "friendsofphp/php-cs-fixer": "^3.94",
+        "phpstan/phpstan": "^2.1",
         "phpunit/phpunit": "^13.0",
+        "squizlabs/php_codesniffer": "^4.0",
         "symfony/browser-kit": "8.0.*",
         "symfony/css-selector": "8.0.*"
     }

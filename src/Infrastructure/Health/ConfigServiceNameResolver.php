@@ -17,4 +17,3 @@ final readonly class ConfigServiceNameResolver implements ServiceNameResolverInt
         return $this->serviceName;
     }
 }
-
